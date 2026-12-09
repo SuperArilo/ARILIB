@@ -1,6 +1,7 @@
 package com.tty.lib.services.impl;
 
 import com.tty.api.scheduler.Scheduler;
+import com.tty.api.service.TeleportContext;
 import com.tty.api.service.TeleportingService;
 import com.tty.lib.Lib;
 import com.tty.lib.tool.LibConfigUtils;
@@ -11,90 +12,159 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import static org.bukkit.Sound.ENTITY_ENDER_EYE_DEATH;
 
 public class TeleportingServiceImpl implements TeleportingService {
 
-    protected volatile boolean status = true;
-
-    protected Consumer<TeleportingService> before;
-    protected Runnable after = () -> {};
-    protected Runnable aborted = () -> {};
+    private final Map<UUID, TeleportContextImpl> contexts = new ConcurrentHashMap<>();
 
     @Override
-    public TeleportingService aborted(Runnable runnable) {
-        this.aborted = runnable;
-        return this;
+    public UUID teleport(Entity entity, Location targetLocation) {
+        UUID uuid = UUID.randomUUID();
+        TeleportContextImpl context = new TeleportContextImpl(uuid, entity, targetLocation);
+        this.contexts.put(uuid, context);
+        context.start();
+        return uuid;
     }
 
     @Override
-    public TeleportingService before(Consumer<TeleportingService> consumer) {
-        this.before = consumer;
-        return this;
+    public TeleportContext getContext(UUID uuid) {
+        return this.contexts.get(uuid);
     }
 
     @Override
-    public void after(Runnable runnable) {
-        this.after = runnable;
+    public void before(UUID uuid, Consumer<TeleportContext> consumer) {
+        TeleportContextImpl context = this.contexts.get(uuid);
+        if (context != null) {
+            context.before = consumer;
+        }
     }
 
     @Override
-    public TeleportingService teleport(Entity entity, Location targetLocation) {
-        if (!this.status || !(entity instanceof Player player)) {
-            this.aborted.run();
-            return this;
+    public void after(UUID uuid, Runnable runnable) {
+        TeleportContextImpl context = this.contexts.get(uuid);
+        if (context != null) {
+            context.after = runnable;
+        }
+    }
+
+    @Override
+    public void aborted(UUID uuid, Runnable runnable) {
+        TeleportContextImpl context = this.contexts.get(uuid);
+        if (context != null) {
+            context.aborted = runnable;
+        }
+    }
+
+    @Override
+    public void cancel(UUID uuid) {
+        TeleportContextImpl context = this.contexts.get(uuid);
+        if (context != null) {
+            context.cancelled = true;
+        }
+    }
+
+    private class TeleportContextImpl implements TeleportContext {
+
+        private final UUID uuid;
+        private final Entity entity;
+        private final Location targetLocation;
+
+        volatile Consumer<TeleportContext> before;
+        volatile Runnable after = () -> {};
+        volatile Runnable aborted = () -> {};
+        volatile boolean cancelled = false;
+
+        TeleportContextImpl(UUID uuid, Entity entity, Location targetLocation) {
+            this.uuid = uuid;
+            this.entity = entity;
+            this.targetLocation = targetLocation;
         }
 
-        if (this.before != null) {
-            this.before.accept(this);
+        @Override
+        public UUID getId() {
+            return this.uuid;
         }
 
+        @Override
+        public Entity getEntity() {
+            return this.entity;
+        }
 
+        @Override
+        public Location getTargetLocation() {
+            return this.targetLocation;
+        }
 
-        Lib.instance.getScheduler().runAtRegion(targetLocation, i -> {
-            for (int y = 0;y <= targetLocation.getWorld().getMaxHeight();y++) {
-                if (targetLocation.clone().add(0, y, 0).getBlock().isEmpty()) {
-                    targetLocation.add(0, y, 0);
-                    break;
+        @Override
+        public boolean isCancelled() {
+            return this.cancelled;
+        }
+
+        private void start() {
+            Lib.instance.getScheduler().runAtRegion(this.targetLocation, i -> {
+                if (this.cancelled) {
+                    this.finish(this.aborted);
+                    return;
                 }
-            }
-
-            Lib.instance.getScheduler().runAtEntity(entity, t -> {
-                boolean isFolia = Scheduler.isFolia();
-                boolean cancelled = false;
-
-                if (isFolia) {
-                    PlayerTeleportEvent event = new PlayerTeleportEvent(player, entity.getLocation(), targetLocation, PlayerTeleportEvent.TeleportCause.PLUGIN);
-                    cancelled = !event.callEvent();
-                }
-
-                if (cancelled) {
-                    this.after.run();
-                    entity.sendMessage(LibConfigUtils.t("function.teleport.error"));
+                if (!(entity instanceof Player player)) {
+                    this.finish(this.aborted);
                     return;
                 }
 
-                entity.teleportAsync(targetLocation, PlayerTeleportEvent.TeleportCause.PLUGIN).thenAccept(status -> {
-                    if (status) {
-                        Lib.instance.getScheduler().runAtEntity(player, o -> player.playSound(Sound.sound(ENTITY_ENDER_EYE_DEATH, SoundCategory.PLAYERS, 1.0f, 1.0f)), null);
-                    }
-                    this.after.run();
-                    entity.sendMessage(LibConfigUtils.t(status ? "function.teleport.success":"function.teleport.error"));
-                });
-            },
-            () -> {
-                this.status = false;
-                entity.sendMessage(LibConfigUtils.t("function.teleport.error"));
-            });
-        });
-        return this;
-    }
+                if (this.before != null) {
+                    this.before.accept(this);
+                }
 
-    @Override
-    public void cancel() {
-        this.status = false;
+                for (int y = 0; y <= this.targetLocation.getWorld().getMaxHeight(); y++) {
+                    if (this.targetLocation.clone().add(0, y, 0).getBlock().isEmpty()) {
+                        this.targetLocation.add(0, y, 0);
+                        break;
+                    }
+                }
+
+                Lib.instance.getScheduler().runAtEntity(this.entity, t -> {
+                    if (this.cancelled) {
+                        this.finish(this.aborted);
+                        return;
+                    }
+
+                    boolean isFolia = Scheduler.isFolia();
+                    boolean eventCancelled = false;
+
+                    if (isFolia) {
+                        PlayerTeleportEvent event = new PlayerTeleportEvent(player, this.entity.getLocation(), this.targetLocation, PlayerTeleportEvent.TeleportCause.PLUGIN);
+                        eventCancelled = !event.callEvent();
+                    }
+
+                    if (eventCancelled) {
+                        finish(() -> {
+                            this.after.run();
+                            this.entity.sendMessage(LibConfigUtils.t("function.teleport.error"));
+                        });
+                        return;
+                    }
+
+                    this.entity.teleportAsync(this.targetLocation, PlayerTeleportEvent.TeleportCause.PLUGIN).thenAccept(status -> finish(() -> {
+                        if (status) {
+                            Lib.instance.getScheduler().runAtEntity(player, o -> player.playSound(Sound.sound(ENTITY_ENDER_EYE_DEATH, SoundCategory.PLAYERS, 1.0f, 1.0f)), null);
+                        }
+                        this.after.run();
+                        this.entity.sendMessage(LibConfigUtils.t(status ? "function.teleport.success" : "function.teleport.error"));
+                    }));
+                }, () -> finish(() -> this.entity.sendMessage(LibConfigUtils.t("function.teleport.error"))));
+            });
+        }
+
+        private void finish(Runnable tail) {
+            contexts.remove(this.uuid);
+            tail.run();
+        }
     }
 
 }
