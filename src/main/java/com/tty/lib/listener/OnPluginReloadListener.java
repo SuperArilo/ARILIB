@@ -12,6 +12,7 @@ public class OnPluginReloadListener implements Listener {
     @EventHandler
     public void configReload(WhenPluginConfigReloadCompleteEvent event) {
         if (!event.getPlugin().equals(Lib.instance)) return;
+        Lib.TELEPORTING_SERVICE.reset();
         CommandSender sender = event.getSender();
         if (sender != null) {
             sender.sendMessage(LibConfigUtils.t("function.reload.success"));

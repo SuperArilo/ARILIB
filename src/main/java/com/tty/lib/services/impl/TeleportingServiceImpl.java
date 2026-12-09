@@ -24,7 +24,7 @@ public class TeleportingServiceImpl implements TeleportingService {
     private final Map<UUID, TeleportContextImpl> contexts = new ConcurrentHashMap<>();
 
     @Override
-    public UUID teleport(Entity entity, Location targetLocation) {
+    public synchronized UUID teleport(Entity entity, Location targetLocation) {
         UUID uuid = UUID.randomUUID();
         TeleportContextImpl context = new TeleportContextImpl(uuid, entity, targetLocation);
         this.contexts.put(uuid, context);
@@ -67,6 +67,14 @@ public class TeleportingServiceImpl implements TeleportingService {
         if (context != null) {
             context.cancelled = true;
         }
+    }
+
+    @Override
+    public synchronized void reset() {
+        for (TeleportContextImpl context : this.contexts.values()) {
+            context.cancelled = true;
+        }
+        this.contexts.clear();
     }
 
     private class TeleportContextImpl implements TeleportContext {
