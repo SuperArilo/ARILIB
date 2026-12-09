@@ -59,7 +59,7 @@ public class Lib extends AbstractJavaPlugin {
 
     @Override
     protected void disabling() {
-        Bukkit.getServicesManager().unregister(true);
+        Bukkit.getServicesManager().unregisterAll(this);
     }
 
     @Override
