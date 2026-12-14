@@ -4,16 +4,19 @@ import com.tty.api.service.EconomyService;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
 public record EconomyServiceImpl(Economy economy) implements EconomyService {
 
     @Override
+    @Nullable
     public EconomyResponse depositPlayer(Player player, double cost) {
         if (!this.isNull()) return this.economy.depositPlayer(player, cost);
         return null;
     }
 
     @Override
+    @Nullable
     public EconomyResponse withdrawPlayer(Player player, double cost) {
         if(!this.isNull()) return this.economy.withdrawPlayer(player, cost);
         return null;
@@ -32,12 +35,16 @@ public record EconomyServiceImpl(Economy economy) implements EconomyService {
     }
 
     @Override
+    @Nullable
     public String getNamePlural() {
+        if (this.isNull()) return null;
         return this.economy.currencyNamePlural();
     }
 
     @Override
+    @Nullable
     public String getNameSingular() {
+        if (this.isNull()) return null;
         return this.economy.currencyNameSingular();
     }
 
