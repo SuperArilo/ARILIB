@@ -5,6 +5,7 @@ import com.tty.api.configuration.BaseConfiguration;
 import com.tty.api.dto.TempRegisterService;
 import com.tty.api.service.*;
 import com.tty.api.service.placeholder.PlaceholderRegistry;
+import com.tty.api.state.State;
 import com.tty.api.state.StateService;
 import com.tty.lib.commands.AriLib;
 import com.tty.lib.configuration.lang.LangConfig;
@@ -81,7 +82,7 @@ public class Lib extends AbstractJavaPlugin {
     }
 
     @Override
-    protected @Nullable List<StateService<?>> services() {
+    protected @Nullable List<StateService<? extends State>> services() {
         return List.of();
     }
 
