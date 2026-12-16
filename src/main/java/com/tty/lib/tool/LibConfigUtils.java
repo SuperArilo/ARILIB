@@ -17,6 +17,10 @@ public class LibConfigUtils {
         return Lib.instance.getEngine().directRender(Lib.instance.getConfigurationManager().get(LangConfig.class).getValue(key, String.class, "null"));
     }
 
+    public static CompletableFuture<Component> tAsync(String key) {
+        return Lib.instance.getEngine().render(Lib.instance.getConfigurationManager().get(LangConfig.class).getValue(key, String.class, "null"), null);
+    }
+
     public static CompletableFuture<Component> tList(String key) {
         return Lib.instance.getEngine().renderList(Lib.instance.getConfigurationManager().get(LangConfig.class).getStringList(key), null);
     }
