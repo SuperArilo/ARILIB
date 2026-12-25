@@ -46,10 +46,10 @@ public class TeleportingServiceImpl implements TeleportingService {
     }
 
     @Override
-    public void after(UUID uuid, Runnable runnable) {
+    public void after(UUID uuid, Consumer<Boolean> consumer) {
         TeleportContextImpl context = this.contexts.get(uuid);
         if (context != null) {
-            context.after = runnable;
+            context.after = consumer;
         }
     }
 
@@ -84,7 +84,7 @@ public class TeleportingServiceImpl implements TeleportingService {
         private final Location targetLocation;
 
         volatile Consumer<TeleportContext> before;
-        volatile Runnable after = () -> {};
+        volatile Consumer<Boolean> after = success -> {};
         volatile Runnable aborted = () -> {};
         volatile boolean cancelled = false;
 
@@ -152,7 +152,7 @@ public class TeleportingServiceImpl implements TeleportingService {
 
                     if (eventCancelled) {
                         finish(() -> {
-                            this.after.run();
+                            this.after.accept(false);
                             this.entity.sendMessage(LibConfigUtils.t("function.teleport.error"));
                         });
                         return;
@@ -162,7 +162,7 @@ public class TeleportingServiceImpl implements TeleportingService {
                         if (status) {
                             Lib.instance.getScheduler().runAtEntity(player, o -> player.playSound(Sound.sound(ENTITY_ENDER_EYE_DEATH, SoundCategory.PLAYERS, 1.0f, 1.0f)), null);
                         }
-                        this.after.run();
+                        this.after.accept(status);
                         this.entity.sendMessage(LibConfigUtils.t(status ? "function.teleport.success" : "function.teleport.error"));
                     }));
                 }, () -> finish(() -> this.entity.sendMessage(LibConfigUtils.t("function.teleport.error"))));
