@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="images/icon.png" alt="ARILIB" width="128">
+</p>
+
 # ARILIB
 
 <div style="display: flex; flex-direction: column;align-items: center;">
