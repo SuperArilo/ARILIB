@@ -12,6 +12,7 @@
 [![PaperMC](https://img.shields.io/badge/PaperMC-1.21%2B-cyan)](https://papermc.io/software/paper/)
 
 [![ARILIB](https://img.shields.io/github/v/release/SuperArilo/ARILIB?label=ARILIB&color=brightgreen)](https://github.com/SuperArilo/ARILIB/releases)
+[![Modrinth](https://img.shields.io/modrinth/v/Y80qG4r9?label=Modrinth&color=brightgreen)](https://modrinth.com/mod/arilib)
 
 [![Vault](https://img.shields.io/badge/Vault-Required-orange)](https://github.com/MilkBowl/Vault)
 </div>
